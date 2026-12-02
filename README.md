@@ -3,7 +3,8 @@
 A [pi](https://github.com/earendil-works/pi) extension that registers
 [Melious](https://melious.ai/) as an OpenAI-compatible LLM provider.
 
-**Repository:** <https://github.com/chartinger/pi-provider-melious>
+**Fork:** <https://github.com/KIntegrated/pi-provider-melious>
+**Upstream:** <https://github.com/chartinger/pi-provider-melious>
 
 ## What it does
 
@@ -18,22 +19,31 @@ A [pi](https://github.com/earendil-works/pi) extension that registers
 
 ## Install
 
-From npm (preferred):
+Install this fork (it carries the live-catalog fixes that upstream 0.2.0
+lacks — see [What this fork adds](#what-this-fork-adds)):
+
+```bash
+pi install git:github.com/KIntegrated/pi-provider-melious
+```
+
+`pi update --extensions` moves a branch install to the fork's latest commit.
+For a reproducible install, pin the commit instead:
+
+```bash
+pi install git:github.com/KIntegrated/pi-provider-melious@<commit>
+```
+
+The upstream npm package is still available, but it reports every model as
+non-reasoning and text-only:
 
 ```bash
 pi install npm:pi-provider-melious
 ```
 
-Or directly from GitHub (fallback / for testing a pinned version):
+To try the fork without installing:
 
 ```bash
-pi install git:github.com/chartinger/pi-provider-melious@v0.1.1
-```
-
-To try it without installing:
-
-```bash
-pi -e npm:pi-provider-melious
+pi -e git:github.com/KIntegrated/pi-provider-melious
 ```
 
 Then, once per machine:
@@ -53,7 +63,38 @@ pi --provider melious --model <id> "hello"
 
 In interactive mode use `/model` to pick a Melious model.
 
+## What this fork adds
+
+On top of upstream `0.2.0`:
+
+- Reads the current catalog schema: `_meta.reasoning_type`
+  (`reasoning` / `hybrid` / `non_reasoning`) and `_meta.input_modalities`,
+  with the old `_meta.capabilities.*` fields kept as a fallback. Without this
+  every model was declared non-reasoning and text-only, so `/thinking` only
+  offered `off` and images were rejected.
+- Maps pi thinking levels to Melious: `reasoning` models are always-on (no
+  `off`), `hybrid` models map `off` to `reasoning_effort: "none"`, and
+  `xhigh` / `max` are exposed (Melious accepts both; pi hides them unless
+  `thinkingLevelMap` names them).
+- Keeps the `system` role (`compat.supportsDeveloperRole: false`). This is
+  defensive: pi only sends the OpenAI `developer` role for providers detected
+  as OpenAI, and the current Melious API accepts it anyway.
+
 ## Notes / gotchas
+
+- **Stale local config silently wins.** A hand-written `melious` provider in
+  `~/.pi/agent/models.json` (its `models` / `modelOverrides` replace catalog
+  entries) or a cached catalog in `~/.pi/agent/models-store.json` is restored
+  before the live fetch and can keep models marked non-reasoning/text-only.
+  Delete the `melious` entries from both files after changing the extension,
+  and back them up first.
+- Melious rejects `reasoning_effort: "none"` on some always-on models
+  (e.g. `qwen3.8-max`), which is why `off` is only mapped for hybrids.
+- Turning thinking off is best-effort on hybrids: some backends still emit a
+  few reasoning tokens.
+- Melious prices are in EUR; pi treats catalog costs as USD.
+- The catalog sends `max_output_tokens: null`, so most models fall back to
+  8192 (DeepSeek V4 to 393216).
 
 - `createProvider` does **not** stamp `provider`, `baseUrl`, or `api` onto
   models. Each catalog entry must carry them itself. Omitting `provider`
