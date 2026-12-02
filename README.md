@@ -80,14 +80,38 @@ On top of upstream `0.2.0`:
   defensive: pi only sends the OpenAI `developer` role for providers detected
   as OpenAI, and the current Melious API accepts it anyway.
 
+## Orchestrators that do not load pi extensions
+
+Archon (and any `pi -ne` invocation) does not load extensions, so it reads the
+static `melious` provider in `~/.pi/agent/models.json` instead of this
+extension. Those entries must carry the same fields the extension derives
+(`reasoning`, `input`, `thinkingLevelMap`, `compat`); a stale entry silently
+keeps a model marked non-reasoning and text-only, and hides `xhigh`/`max`.
+
+The fork ships a sync tool:
+
+```bash
+python3 scripts/sync-models-json.py                 # update the ids already listed
+python3 scripts/sync-models-json.py --all           # add every catalog chat model
+python3 scripts/sync-models-json.py --model glm-5.3-flash
+python3 scripts/sync-models-json.py --dry-run       # print, write nothing
+```
+
+It reads the key from `MELIOUS_API_KEY` or `~/.pi/agent/auth.json`, backs up
+`models.json`, and writes the derived `reasoning`, `input`,
+`thinkingLevelMap` and `compat` fields. Re-run it after upgrading the
+extension or when a model's capabilities change.
+
 ## Notes / gotchas
 
 - **Stale local config silently wins.** A hand-written `melious` provider in
   `~/.pi/agent/models.json` (its `models` / `modelOverrides` replace catalog
   entries) or a cached catalog in `~/.pi/agent/models-store.json` is restored
   before the live fetch and can keep models marked non-reasoning/text-only.
-  Delete the `melious` entries from both files after changing the extension,
-  and back them up first.
+  For `models-store.json`, delete the `melious` entry after changing the
+  extension (it is only a cache). The `models.json` entry is **required** for
+  orchestrators — re-sync it with `scripts/sync-models-json.py` instead of
+  deleting it.
 - Melious rejects `reasoning_effort: "none"` on some always-on models
   (e.g. `qwen3.8-max`), which is why `off` is only mapped for hybrids.
 - Turning thinking off is best-effort on hybrids: some backends still emit a
