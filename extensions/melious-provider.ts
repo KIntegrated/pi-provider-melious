@@ -49,6 +49,14 @@ function supportsVision(meta: MeliousMeta | undefined): boolean {
 	return meta?.input_modalities?.includes("image") ?? false;
 }
 
+function thinkingLevelMapFor(
+	meta: MeliousMeta | undefined,
+): { off: string | null; xhigh: string; max: string } | undefined {
+	if (meta?.reasoning_type === "hybrid") return { off: "none", xhigh: "xhigh", max: "max" };
+	if (meta?.reasoning_type === "reasoning") return { off: null, xhigh: "xhigh", max: "max" };
+	return undefined;
+}
+
 function defaultMaxTokens(modelId: string): number {
 	return modelId.toLowerCase().startsWith("deepseek-v4")
 		? DEEPSEEK_V4_MAX_TOKENS
@@ -113,6 +121,10 @@ async function fetchMeliousModels(
 				cacheWrite: 0,
 			},
 			contextWindow: m._meta?.context_length ?? 128000,
+			// `reasoning` models always think, so "off" is not offered; `hybrid`
+			// models accept reasoning_effort "none" to turn thinking off. Melious
+			// accepts xhigh/max, but pi only offers those when mapped explicitly.
+			thinkingLevelMap: thinkingLevelMapFor(m._meta),
 			// Melious rejects the `developer` role that pi sends for reasoning
 			// models; system messages must keep the `system` role.
 			compat: { supportsDeveloperRole: false },
